@@ -1,0 +1,8 @@
+Flask==3.1.1
+Flask-Cors==6.0.1
+torch==2.7.1
+transformers==4.53.1
+tokenizers==0.21.2
+safetensors==0.5.3
+# Required to deserialize the fitted label encoder.
+scikit-learn==1.7.0
