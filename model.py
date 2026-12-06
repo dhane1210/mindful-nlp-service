@@ -1,4 +1,5 @@
 import math
+import os
 import pickle
 
 
@@ -42,12 +43,13 @@ def ordered_labels(encoder, config):
 
 
 def load_predictor(model_dir):
+    for filename in MODEL_FILES:
+        artifact = model_dir / filename
+        if not artifact.is_file() or not os.access(artifact, os.R_OK):
+            raise FileNotFoundError(filename)
+
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
-
-    for filename in MODEL_FILES:
-        if not (model_dir / filename).is_file():
-            raise FileNotFoundError(filename)
 
     tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
     model, loading_info = AutoModelForSequenceClassification.from_pretrained(

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request
 
-from model import load_predictor
+from model import MODEL_FILES, load_predictor
 
 MAX_TEXT_LENGTH = 5000
 
@@ -16,7 +16,12 @@ def create_app(predictor=None):
         try:
             model_dir = Path(os.environ["MINDFUL_MODEL_DIR"])
             predictor, _labels = load_predictor(model_dir)
-        except Exception:
+        except Exception as error:
+            if isinstance(error, FileNotFoundError) and error.args and error.args[0] in MODEL_FILES:
+                raise RuntimeError(
+                    f"MentalBERT artifact missing or unreadable: {error.args[0]}. "
+                    "Check MINDFUL_MODEL_DIR and the cache symlink targets."
+                ) from None
             raise RuntimeError(
                 "Could not load MentalBERT. Set MINDFUL_MODEL_DIR to a compatible cached snapshot."
             ) from None

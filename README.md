@@ -92,3 +92,61 @@ Set the Java environment variable to the 13 verified labels:
 ```bash
 export NLP_SERVICE_ALLOWED_PREDICTIONS=ADHD,Addiction,Anxiety,Bipolar,Depression,EatingDisorder,Loneliness,Normal,OCD,PTSD,Schizophrenia,Stress,Suicidal
 ```
+
+## Docker Compose
+
+From the NLP repository on Kubuntu, point Compose at the existing repository cache
+directory. Mounting the directory that contains both `snapshots/` and `blobs/`
+keeps Hugging Face's relative symlinks usable. Compose mounts it read-only and
+selects the verified revision. Gunicorn runs one CPU worker without Hub credentials.
+
+```bash
+export MINDFUL_HF_MODEL_CACHE="${HF_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}/models--Dhanesha--mindful-mentalbert"
+export MINDFUL_UID="$(id -u)" MINDFUL_GID="$(id -g)"
+docker compose config -q
+docker compose up --build --wait --wait-timeout 90
+```
+
+Run from a non-root account with Docker access. Using your local UID and GID gives
+the worker the same read access to the cache as your account. If startup names a
+missing or unreadable file, check that the pinned snapshot and its blob targets
+exist under the mounted cache directory. If port 5001 is occupied, stop the local
+Flask process before starting Compose.
+
+```bash
+docker compose exec -T nlp python -c 'import os, torch; assert os.getuid() != 0 and torch.version.cuda is None'
+docker inspect --format '{{range .Mounts}}{{println .Destination .RW}}{{end}}' "$(docker compose ps -q nlp)"
+curl -fsS http://127.0.0.1:5001/health
+curl -fsS http://127.0.0.1:5001/predict -H 'Content-Type: application/json' \
+  --data '{"text":"I felt nervous before a presentation, then relaxed after it ended."}'
+docker compose restart nlp
+docker compose up --wait --wait-timeout 90
+curl -fsS http://127.0.0.1:5001/health
+curl -fsS http://127.0.0.1:5001/predict -H 'Content-Type: application/json' \
+  --data '{"text":"I felt nervous before a presentation, then relaxed after it ended."}'
+```
+
+Expect `/models/mentalbert false` from the mount inspection and `Anxiety`
+with numeric confidence from both prediction calls. To check the startup error,
+run the service against an empty temporary directory. The command should exit
+with code 3 and identify the missing `config.json`.
+
+```bash
+empty_model_cache="$(mktemp -d)"
+MINDFUL_HF_MODEL_CACHE="$empty_model_cache" docker compose run --rm --no-deps nlp
+rmdir "$empty_model_cache"
+docker compose down
+```
+
+### Verified Kubuntu Docker run
+
+The container built, started healthy, and restarted successfully. The worker ran
+as UID 1000 with CPU-only PyTorch (`torch.version.cuda is None`). The model cache
+was mounted read-only and port 5001 was published on loopback only.
+
+`GET /health` returned HTTP 200. The synthetic prediction returned `Anxiety` with
+confidence `0.9806992411613464`. The empty-cache check exited with code 3 and
+identified `config.json`.
+
+Gunicorn now starts with `--no-control-socket` to prevent the permission error at
+`/.gunicorn` under the non-root UID. The flag was added after the verified run.

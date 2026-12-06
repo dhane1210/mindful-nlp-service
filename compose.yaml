@@ -1,0 +1,22 @@
+services:
+  nlp:
+    build: .
+    user: "${MINDFUL_UID:-10001}:${MINDFUL_GID:-10001}"
+    environment:
+      HF_HUB_OFFLINE: "1"
+      MINDFUL_MODEL_DIR: /models/mentalbert/snapshots/fa7e14b505ca7f348fa8be254c9c7e8869489120
+    volumes:
+      - type: bind
+        source: "${MINDFUL_HF_MODEL_CACHE:?Set MINDFUL_HF_MODEL_CACHE to the model repository cache directory}"
+        target: /models/mentalbert
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:5001:5001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:5001/health', timeout=2).status == 200"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 30s

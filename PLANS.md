@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | 7.1 — Discovery | Complete and approved | Spring Boot calls only the MentalBERT NLP service. The questionnaire demo and score-only predictor overlap and remain deferred. |
 | 7.2 — Local NLP restoration | Complete | Kubuntu verification passed for Python 3.12, the pinned model snapshot, offline CPU inference, and both Flask routes. |
-| 7.3 — Docker integration | Pending | Package the CPU service, supply the pinned snapshot through a local mount or volume, and smoke-test the container with private networking. |
+| 7.3 — Docker integration | Complete | Python 3.12 CPU image, single non-root Gunicorn worker, loopback-only Compose port, health check, and read-only pinned model cache. |
 | 7.4 — Spring Boot and Flask integration testing | Pending | Configure the reachable prediction URL and verified label allowlist. Analyze a synthetic post through Spring Boot and check that the result is stored and retrievable. |
 
 ## Task 7.2 verification
@@ -16,3 +16,13 @@
 - Both routes returned HTTP 200 with Flask debug disabled. Synthetic prediction returned `Anxiety` with confidence `0.9806992411613464`.
 
 See [README.md](README.md) for the setup commands and exact Java allowlist.
+
+## Task 7.3 verification
+
+- The image built and the container started healthy and restarted successfully on Kubuntu.
+- The worker ran as non-root UID 1000 with CPU-only PyTorch (`torch.version.cuda is None`). The model cache was read-only and port 5001 was published on loopback only.
+- Health returned HTTP 200. Synthetic prediction returned `Anxiety` with confidence `0.9806992411613464`.
+- With an empty model cache, startup exited with code 3 and identified `config.json`.
+- The manual run reported a Gunicorn permission error at `/.gunicorn`. The Dockerfile now disables the unused control socket with `--no-control-socket`. The updated image has yet to be rebuilt and checked.
+
+See [README.md](README.md) for the Compose commands.
