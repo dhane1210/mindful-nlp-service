@@ -15,6 +15,10 @@ build/
 dist/
 *.egg-info/
 
+# Repo-local Hugging Face cache and credential storage
+/.cache/huggingface/
+/.huggingface/
+
 # Local model artifacts
 *.pickle
 *.pkl

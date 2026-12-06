@@ -1,0 +1,18 @@
+# Mindful NLP restoration
+
+| Task | Status | Outcome or next step |
+| --- | --- | --- |
+| 7.1 — Discovery | Complete and approved | Spring Boot calls only the MentalBERT NLP service. The questionnaire demo and score-only predictor overlap and remain deferred. |
+| 7.2 — Local NLP restoration | Complete | Kubuntu verification passed for Python 3.12, the pinned model snapshot, offline CPU inference, and both Flask routes. |
+| 7.3 — Docker integration | Pending | Package the CPU service, supply the pinned snapshot through a local mount or volume, and smoke-test the container with private networking. |
+| 7.4 — Spring Boot and Flask integration testing | Pending | Configure the reachable prediction URL and verified label allowlist. Analyze a synthetic post through Spring Boot and check that the result is stored and retrievable. |
+
+## Task 7.2 verification
+
+- Python 3.12 worked on Kubuntu and all five automated tests passed.
+- Private Hugging Face authentication and download succeeded for revision `fa7e14b505ca7f348fa8be254c9c7e8869489120`. The cached snapshot loaded offline and all 13 labels were verified.
+- The `scikit-learn==1.6.1` pin matches the original label encoder and resolved the compatibility warning.
+- Warm CPU inference over 10 runs measured 45.9 ms median and 52.4 ms maximum.
+- Both routes returned HTTP 200 with Flask debug disabled. Synthetic prediction returned `Anxiety` with confidence `0.9806992411613464`.
+
+See [README.md](README.md) for the setup commands and exact Java allowlist.

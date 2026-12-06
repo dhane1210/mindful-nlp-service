@@ -1,35 +1,94 @@
 # Mindful NLP Service
 
-This Flask API classifies free-form text into one of 13 categories using a fine-tuned MentalBERT model.
+This Flask API classifies free-form text with the project's fine-tuned MentalBERT model.
 
-## Local setup
+## Setup
 
-Use Python 3.12. From this directory, create a virtual environment and install the runtime dependencies:
+Create a dedicated Python 3.12 environment from this directory. These commands use Bash.
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```bash
+python3.12 -m venv .venv
 ```
 
-Place the trusted model bundle in `mental_bert_model/` with `config.json`, `tokenizer_config.json`, `tokenizer.json`, `special_tokens_map.json`, `vocab.txt`, `model.safetensors`, and `mental_label_encoder.pkl`. From this directory, run:
+If Python 3.12 is unavailable on Kubuntu, use [uv](https://docs.astral.sh/uv/getting-started/installation/) to create the environment in your user account:
 
-```powershell
-.\.venv\Scripts\python.exe app.py
+```bash
+curl -fsSL https://astral.sh/uv/install.sh | sh
+"$HOME/.local/bin/uv" python install 3.12
+"$HOME/.local/bin/uv" venv --seed --python 3.12 .venv
 ```
 
-The entry point binds to `0.0.0.0:5001` with debug mode enabled. Run it in a private development environment. The model uses CUDA when available and falls back to CPU.
+Activate either environment and install the pinned dependencies:
+
+```bash
+source .venv/bin/activate
+python --version
+python -m pip install 'torch==2.7.1' --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m unittest -v
+```
+
+For the initial fetch, run `huggingface-cli login` and enter a read-only token with access to
+`Dhanesha/mindful-mentalbert` at the prompt. Decline adding it to Git credentials. Copy the
+full commit SHA for the trusted model export from the repository's commit history.
+Paste the verified revision at the prompt below to reproduce the Task 7.2 run.
+
+`fa7e14b505ca7f348fa8be254c9c7e8869489120`
+
+```bash
+read -r -p "Trusted model commit SHA: " MODEL_REVISION
+MINDFUL_MODEL_DIR="$(python fetch_model.py "${MODEL_REVISION:?Set MODEL_REVISION to the full commit SHA}")" &&
+export MINDFUL_MODEL_DIR
+```
+
+The fetch prints the revision-specific snapshot path from the default Hugging Face cache.
+For later sessions, set `MINDFUL_MODEL_DIR` directly to that same directory. The app loads
+locally and needs no Hub credential or network access after fetching. Keep the cached
+files outside Git and only load the label encoder pickle from the trusted project export.
+
+```bash
+HF_HUB_OFFLINE=1 python verify_model.py
+HF_HUB_OFFLINE=1 python app.py
+```
+
+The verification command prints the fitted labels in output-index order, the Java
+allowlist, a synthetic prediction, and warm CPU timing. Generic model label names
+such as `LABEL_0` leave semantic decoding to the fitted encoder from the same export.
+
+With Flask running, use a second terminal to check both routes:
+
+```bash
+curl -fsS http://127.0.0.1:5001/health
+curl -fsS http://127.0.0.1:5001/predict \
+  -H 'Content-Type: application/json' \
+  --data '{"text":"I felt nervous before a presentation, then relaxed after it ended."}'
+```
 
 ## API
+
+The local entry point listens at `127.0.0.1:5001`. Startup loads the model once on CPU.
 
 | Method | Path | Input | Response |
 | --- | --- | --- | --- |
 | GET | `/health` | None | `{"status":"healthy"}` |
-| POST | `/predict` | JSON with a nonempty `text` string | JSON with `prediction` and `confidence` |
+| POST | `/predict` | JSON containing a nonblank `text` string up to 5,000 characters | JSON with string `prediction` and numeric `confidence` |
 
-The API tokenizes up to 512 tokens, decodes the highest-scoring class with the fitted label encoder, and returns its softmax score as confidence. Missing or empty text in a JSON object returns HTTP 400.
+Prediction truncates tokenized input at 512 tokens and returns the top class and its
+softmax score. Invalid input returns HTTP 400, bodies over 64 KiB return HTTP 413,
+and inference failures return a generic HTTP 500.
 
-## Training and development
+## Verified Kubuntu run
 
-The original Colab workflow collected and cleaned Reddit posts, used source subreddits as labels, balanced the classes, and fine-tuned `mental/mental-bert-base-uncased`. It exported the model, tokenizer, and label encoder together. Oversampling before the validation split creates a risk of duplicate text across the splits. The model bundle, dataset, and notebooks are excluded from this repository. Obtain the model bundle through an authorized channel.
+Python 3.12 ran all five automated tests successfully. The private model downloaded
+successfully and loaded from the cache in offline mode. The `scikit-learn==1.6.1` pin
+matches the original label encoder and resolved its compatibility warning.
 
-The HTML template has no serving route in the current API. The pytest examples in `test_app.py` are commented out.
+With debug disabled, both Flask routes returned HTTP 200. The synthetic prediction
+returned `Anxiety` with confidence `0.9806992411613464`. Ten warm CPU inference runs
+measured 45.9 ms median and 52.4 ms maximum.
+
+Set the Java environment variable to the 13 verified labels:
+
+```bash
+export NLP_SERVICE_ALLOWED_PREDICTIONS=ADHD,Addiction,Anxiety,Bipolar,Depression,EatingDisorder,Loneliness,Normal,OCD,PTSD,Schizophrenia,Stress,Suicidal
+```
