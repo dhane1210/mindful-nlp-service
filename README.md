@@ -1,167 +1,263 @@
-# Mindful NLP Service
+# Mindful — NLP Service
 
-This Flask API classifies free-form text with the project's fine-tuned MentalBERT model.
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-000000?style=flat-square&logo=flask&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)
+![Hugging Face](https://img.shields.io/badge/Hugging_Face-FFD21E?style=flat-square&logo=huggingface&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-## Setup
+## Overview
 
-Create a dedicated Python 3.12 environment from this directory. These commands use Bash.
+Mindful NLP Service is an independent natural language processing inference service developed for the Mindful mental wellbeing platform.
 
-```bash
-python3.12 -m venv .venv
+The service uses a fine-tuned MentalBERT transformer model to classify text into mental health-related categories.
+
+Built with Python, Flask, PyTorch, and Hugging Face Transformers, the service exposes an HTTP inference API consumed by the Mindful Spring Boot backend.
+
+Predictions are informational model classifications and are not clinical diagnoses.
+
+## Core Features
+
+- MentalBERT-based text classification
+- Transformer-based text tokenization
+- Multi-class prediction
+- Prediction confidence scores
+- REST-based inference API
+- Input validation
+- Model initialization during service startup
+- Health-check endpoint
+- CPU-based inference
+- Version-pinned model loading
+- Offline inference using locally available model artifacts
+- Containerized service execution
+- Automated API and inference-contract testing
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    User["Mindful Frontend"]
+    Backend["Spring Boot Backend"]
+    API["Flask Inference API"]
+    Tokenizer["Tokenizer"]
+    Model["MentalBERT"]
+    Result["Classification Result"]
+    DB[("MySQL")]
+
+    User --> Backend
+    Backend --> API
+    API --> Tokenizer
+    Tokenizer --> Model
+    Model --> Result
+    Result --> Backend
+    Backend --> DB
+    Backend --> User
 ```
 
-If Python 3.12 is unavailable on Kubuntu, use [uv](https://docs.astral.sh/uv/getting-started/installation/) to create the environment in your user account:
+Authentication, content ownership validation, and persistent result management are handled by the Spring Boot backend.
 
-```bash
-curl -fsSL https://astral.sh/uv/install.sh | sh
-"$HOME/.local/bin/uv" python install 3.12
-"$HOME/.local/bin/uv" venv --seed --python 3.12 .venv
+The NLP service focuses on model inference and prediction response generation.
+
+## Model Information
+
+| Property | Description |
+|---|---|
+| Model | Fine-tuned MentalBERT |
+| Architecture | Transformer-based text classifier |
+| Framework | PyTorch |
+| Model integration | Hugging Face Transformers |
+| Task | Multi-class text classification |
+| Inference device | CPU |
+| Input | Text |
+| Output | Predicted category and confidence score |
+| Maximum tokenizer sequence | 512 tokens |
+
+### Classification Categories
+
+The model supports the following classification labels:
+
+- ADHD
+- Addiction
+- Anxiety
+- Bipolar
+- Depression
+- EatingDisorder
+- Loneliness
+- Normal
+- OCD
+- PTSD
+- Schizophrenia
+- Stress
+- Suicidal
+
+These labels represent the model's classification outputs and must not be interpreted as confirmed mental health conditions.
+
+## Technology Stack
+
+| Category | Technology |
+|---|---|
+| Language | Python 3.12 |
+| API framework | Flask |
+| Deep learning | PyTorch |
+| NLP framework | Hugging Face Transformers |
+| Model serialization | Safetensors |
+| Application server | Gunicorn |
+| Containerization | Docker, Docker Compose |
+| Task automation | Go Task |
+
+## Inference API
+
+### Health Check
+
+```http
+GET /health
 ```
 
-Activate either environment and install the pinned dependencies:
+Used to verify service availability and model readiness.
 
-```bash
-source .venv/bin/activate
-python --version
-python -m pip install 'torch==2.7.1' --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements.txt
-python -m unittest -v
+### Text Prediction
+
+```http
+POST /predict
+Content-Type: application/json
 ```
 
-For the initial fetch, run `huggingface-cli login` and enter a read-only token with access to
-`Dhanesha/mindful-mentalbert` at the prompt. Decline adding it to Git credentials. Copy the
-full commit SHA for the trusted model export from the repository's commit history.
-Paste the verified revision at the prompt below to reproduce the Task 7.2 run.
+Example request:
 
-`fa7e14b505ca7f348fa8be254c9c7e8869489120`
-
-```bash
-read -r -p "Trusted model commit SHA: " MODEL_REVISION
-MINDFUL_MODEL_DIR="$(python fetch_model.py "${MODEL_REVISION:?Set MODEL_REVISION to the full commit SHA}")" &&
-export MINDFUL_MODEL_DIR
+```json
+{
+  "text": "I felt nervous before a presentation, then relaxed after it ended."
+}
 ```
 
-The fetch prints the revision-specific snapshot path from the default Hugging Face cache.
-For later sessions, set `MINDFUL_MODEL_DIR` directly to that same directory. The app loads
-locally and needs no Hub credential or network access after fetching. Keep the cached
-files outside Git and only load the label encoder pickle from the trusted project export.
+The service returns the predicted classification label and a model confidence score generated through actual inference.
+
+Confidence scores describe model output and do not represent the probability of a clinical diagnosis.
+
+### Input Validation
+
+- Requests must contain valid text input.
+- Empty and invalid input is rejected.
+- Input length is restricted.
+- Model failures are handled through HTTP error responses.
+- The backend validates returned predictions before storing results.
+
+## Engineering Highlights
+
+- **Service isolation:** Machine learning inference operates independently from the core application backend.
+- **Reproducible model loading:** A pinned Hugging Face model revision maintains consistent inference artifacts.
+- **Dependency management:** Explicit Python package requirements.
+- **Container security:** Non-root application execution and read-only model cache mounting.
+- **Offline inference:** Locally cached model artifacts eliminate the need for external prediction requests during runtime.
+- **Health monitoring:** Dedicated readiness endpoint for container health checks.
+- **Privacy:** Persistent analysis results and access control are managed by the main backend.
+
+## Getting Started
+
+### Prerequisites
+
+- Git
+- Python 3.12
+- Docker Engine
+- Docker Compose
+- Go Task
+- Authorized access to the required MentalBERT model artifacts
+
+### Clone the Repository
 
 ```bash
-HF_HUB_OFFLINE=1 python verify_model.py
-HF_HUB_OFFLINE=1 python app.py
+git clone https://github.com/dhane1210/mindful-nlp-service.git
+
+cd mindful-nlp-service
 ```
 
-The verification command prints the fitted labels in output-index order, the Java
-allowlist, a synthetic prediction, and warm CPU timing. Generic model label names
-such as `LABEL_0` leave semantic decoding to the fitted encoder from the same export.
-
-With Flask running, use a second terminal to check both routes:
+### Environment Configuration
 
 ```bash
-curl -fsS http://127.0.0.1:5001/health
-curl -fsS http://127.0.0.1:5001/predict \
-  -H 'Content-Type: application/json' \
-  --data '{"text":"I felt nervous before a presentation, then relaxed after it ended."}'
+cp .env.example .env
 ```
 
-## API
+Configure the local model cache using the environment template.
 
-The local entry point listens at `127.0.0.1:5001`. Startup loads the model once on CPU.
+The Docker configuration uses the following variable to locate the Hugging Face model cache:
 
-| Method | Path | Input | Response |
-| --- | --- | --- | --- |
-| GET | `/health` | None | `{"status":"healthy"}` |
-| POST | `/predict` | JSON containing a nonblank `text` string up to 5,000 characters | JSON with string `prediction` and numeric `confidence` |
+```text
+MINDFUL_HF_MODEL_CACHE
+```
 
-Prediction truncates tokenized input at 512 tokens and returns the top class and its
-softmax score. Invalid input returns HTTP 400, bodies over 64 KiB return HTTP 413,
-and inference failures return a generic HTTP 500.
+Set this variable to the appropriate local model cache directory containing the required model snapshot.
 
-## Verified Kubuntu run
+Model weights and private access tokens are not included in the repository. Access to the model artifacts is required for actual inference.
 
-Python 3.12 ran all five automated tests successfully. The private model downloaded
-successfully and loaded from the cache in offline mode. The `scikit-learn==1.6.1` pin
-matches the original label encoder and resolved its compatibility warning.
-
-With debug disabled, both Flask routes returned HTTP 200. The synthetic prediction
-returned `Anxiety` with confidence `0.9806992411613464`. Ten warm CPU inference runs
-measured 45.9 ms median and 52.4 ms maximum.
-
-Set the Java environment variable to the 13 verified labels:
+### Running with Docker
 
 ```bash
-export NLP_SERVICE_ALLOWED_PREDICTIONS=ADHD,Addiction,Anxiety,Bipolar,Depression,EatingDisorder,Loneliness,Normal,OCD,PTSD,Schizophrenia,Stress,Suicidal
+task build
+task up
+task status
 ```
 
-## Docker Compose
+Default standalone service address:
 
-From the NLP repository on Kubuntu, point Compose at the existing repository cache
-directory. Mounting the directory that contains both `snapshots/` and `blobs/`
-keeps Hugging Face's relative symlinks usable. Compose mounts it read-only and
-selects the verified revision. Gunicorn runs one CPU worker without Hub credentials.
+```text
+http://127.0.0.1:5001
+```
+
+### Verify Service Health
 
 ```bash
-export MINDFUL_HF_MODEL_CACHE="${HF_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}/models--Dhanesha--mindful-mentalbert"
-export MINDFUL_UID="$(id -u)" MINDFUL_GID="$(id -g)"
-docker network inspect mindful-network >/dev/null 2>&1 || docker network create mindful-network
-docker compose config -q
-docker compose up --build --wait --wait-timeout 90
+curl http://127.0.0.1:5001/health
 ```
 
-Run from a non-root account with Docker access. Using your local UID and GID gives
-the worker the same read access to the cache as your account. If startup names a
-missing or unreadable file, check that the pinned snapshot and its blob targets
-exist under the mounted cache directory. If port 5001 is occupied, stop the local
-Flask process before starting Compose.
+### Test Inference
 
 ```bash
-docker compose exec -T nlp python -c 'import os, torch; assert os.getuid() != 0 and torch.version.cuda is None'
-docker inspect --format '{{range .Mounts}}{{println .Destination .RW}}{{end}}' "$(docker compose ps -q nlp)"
-curl -fsS http://127.0.0.1:5001/health
-curl -fsS http://127.0.0.1:5001/predict -H 'Content-Type: application/json' \
-  --data '{"text":"I felt nervous before a presentation, then relaxed after it ended."}'
-docker compose restart nlp
-docker compose up --wait --wait-timeout 90
-curl -fsS http://127.0.0.1:5001/health
-curl -fsS http://127.0.0.1:5001/predict -H 'Content-Type: application/json' \
-  --data '{"text":"I felt nervous before a presentation, then relaxed after it ended."}'
+curl -X POST http://127.0.0.1:5001/predict \
+  -H "Content-Type: application/json" \
+  -d '{"text":"I felt nervous before a presentation."}'
 ```
 
-Expect `/models/mentalbert false` from the mount inspection and `Anxiety`
-with numeric confidence from both prediction calls. To check the startup error,
-run the service against an empty temporary directory. The command should exit
-with code 3 and identify the missing `config.json`.
+## Task Commands
+
+| Command | Description |
+|---|---|
+| `task build` | Build the inference service image |
+| `task up` | Start the service |
+| `task down` | Stop the service |
+| `task restart` | Restart the service |
+| `task logs` | Display container logs |
+| `task status` | Display container status |
+| `task test` | Run automated tests |
+
+## Testing
+
+Run the automated test suite:
 
 ```bash
-empty_model_cache="$(mktemp -d)"
-MINDFUL_HF_MODEL_CACHE="$empty_model_cache" docker compose run --rm --no-deps nlp
-rmdir "$empty_model_cache"
-docker compose down
+task test
 ```
 
-### Spring Boot integration
+Tests verify inference request validation, response contracts, and error handling using controlled model fixtures.
 
-The NLP service joins the shared external `mindful-network` with the alias
-`nlp`. Java in its own Compose project calls `http://nlp:5001/predict`.
-Host Java calls `http://127.0.0.1:5001/predict` through the loopback port.
-Use the exact allowlist shown above in either Java runtime.
+Actual model inference requires the corresponding trained model artifacts.
 
-From this repository, run `docker compose stop nlp` to stop inference,
-`docker compose up -d --wait --wait-timeout 90 nlp` to start it again, or
-`docker compose up -d --build --wait --wait-timeout 90 nlp` to rebuild it.
-Use `docker compose restart nlp` for a restart and `docker compose down`
-for project shutdown. The shared network and the separate backend project
-survive NLP shutdown.
+## Responsible Use
 
-### Verified Kubuntu Docker run
+This service is an educational machine learning component for mental health-related text classification.
 
-The container built, started healthy, and restarted successfully. The worker ran
-as UID 1000 with CPU-only PyTorch (`torch.version.cuda is None`). The model cache
-was mounted read-only and port 5001 was published on loopback only.
+Its predictions must not be used as a substitute for professional medical advice, clinical assessment, or diagnosis. Model outputs can be incorrect and may be affected by dataset limitations and bias.
 
-`GET /health` returned HTTP 200. The synthetic prediction returned `Anxiety` with
-confidence `0.9806992411613464`. The empty-cache check exited with code 3 and
-identified `config.json`.
+## Related Repositories
 
-Gunicorn now starts with `--no-control-socket` to prevent the permission error at
-`/.gunicorn` under the non-root UID. The flag was added after the verified run.
+| Repository | Description |
+|---|---|
+| [Mindful Backend](https://github.com/dhane1210/mindful-backend) | Spring Boot integration and persistent analysis results |
+| [Mindful Frontend](https://github.com/dhane1210/mindful-frontend) | React and TypeScript application |
+| [Mindful Realtime](https://github.com/dhane1210/mindful-realtime) | Real-time messaging and WebRTC signaling |
+
+## Author
+
+**Dhanesha Manorathne**
+
+[GitHub](https://github.com/dhane1210)
+

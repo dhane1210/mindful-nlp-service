@@ -36,3 +36,9 @@ dist/
 node_modules/
 /package.json
 /package-lock.json
+
+# Local development planning
+/AGENTS.md
+/PLANS.md
+/GOALS.md
+/DISCOVERY.md
