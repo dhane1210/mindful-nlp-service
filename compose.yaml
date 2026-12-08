@@ -12,6 +12,9 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    networks:
+      mindful-network:
+        aliases: [nlp]
     ports:
       - "127.0.0.1:5001:5001"
     healthcheck:
@@ -20,3 +23,7 @@ services:
       timeout: 3s
       retries: 3
       start_period: 30s
+
+networks:
+  mindful-network:
+    external: true

@@ -103,6 +103,7 @@ selects the verified revision. Gunicorn runs one CPU worker without Hub credenti
 ```bash
 export MINDFUL_HF_MODEL_CACHE="${HF_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}/models--Dhanesha--mindful-mentalbert"
 export MINDFUL_UID="$(id -u)" MINDFUL_GID="$(id -g)"
+docker network inspect mindful-network >/dev/null 2>&1 || docker network create mindful-network
 docker compose config -q
 docker compose up --build --wait --wait-timeout 90
 ```
@@ -137,6 +138,20 @@ MINDFUL_HF_MODEL_CACHE="$empty_model_cache" docker compose run --rm --no-deps nl
 rmdir "$empty_model_cache"
 docker compose down
 ```
+
+### Spring Boot integration
+
+The NLP service joins the shared external `mindful-network` with the alias
+`nlp`. Java in its own Compose project calls `http://nlp:5001/predict`.
+Host Java calls `http://127.0.0.1:5001/predict` through the loopback port.
+Use the exact allowlist shown above in either Java runtime.
+
+From this repository, run `docker compose stop nlp` to stop inference,
+`docker compose up -d --wait --wait-timeout 90 nlp` to start it again, or
+`docker compose up -d --build --wait --wait-timeout 90 nlp` to rebuild it.
+Use `docker compose restart nlp` for a restart and `docker compose down`
+for project shutdown. The shared network and the separate backend project
+survive NLP shutdown.
 
 ### Verified Kubuntu Docker run
 

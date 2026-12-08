@@ -1,0 +1,10 @@
+services:
+  nlp:
+    ports: !reset []
+    networks:
+      mindful-network:
+        aliases: [nlp]
+
+networks:
+  mindful-network:
+    external: true
